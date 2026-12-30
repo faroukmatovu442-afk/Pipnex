@@ -1,0 +1,6 @@
+{
+  "name": "Pipnex Desk",
+  "description": "AI-powered Forex and Gold (XAUUSD) institutional market analysis, Trade Lens chart scanner, MT5 execution queue, and trading journal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

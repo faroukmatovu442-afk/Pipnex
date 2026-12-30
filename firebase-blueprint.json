@@ -1,0 +1,412 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private trader account settings and risk defaults isolated per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "accountBalance": {
+          "type": "number"
+        },
+        "accountCurrency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "JPY", "UGX"]
+        },
+        "defaultRiskPercent": {
+          "type": "number"
+        },
+        "preferredSession": {
+          "type": "string",
+          "enum": ["London", "New York", "Asian", "All Sessions"]
+        },
+        "brokerSuffix": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "accountBalance",
+        "accountCurrency",
+        "defaultRiskPercent",
+        "preferredSession",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TradePlan": {
+      "title": "TradePlan",
+      "description": "AI-generated or Trade Lens analyzed institutional trade setup.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9./_\\-]+$"
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["1m", "5m", "15m", "30m", "1H", "4H", "D1", "W1"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["market_brain", "trade_lens", "manual"]
+        },
+        "bias": {
+          "type": "string",
+          "enum": ["LONG", "SHORT", "WAIT"]
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["A+", "A", "B", "C"]
+        },
+        "entryPrice": {
+          "type": "number"
+        },
+        "stopLoss": {
+          "type": "number"
+        },
+        "takeProfit1": {
+          "type": "number"
+        },
+        "takeProfit2": {
+          "type": "number"
+        },
+        "riskReward": {
+          "type": "number"
+        },
+        "marketStructure": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "orderBlockZone": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "liquiditySweep": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "fvgZone": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "rationale": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "invalidation": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "lotSize": {
+          "type": "number"
+        },
+        "riskAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "active", "hit_tp1", "hit_tp2", "stopped", "cancelled"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "symbol",
+        "timeframe",
+        "source",
+        "bias",
+        "confidence",
+        "grade",
+        "entryPrice",
+        "stopLoss",
+        "takeProfit1",
+        "takeProfit2",
+        "riskReward",
+        "marketStructure",
+        "orderBlockZone",
+        "liquiditySweep",
+        "rationale",
+        "invalidation",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BotStrategy": {
+      "title": "BotStrategy",
+      "description": "Automated MT5 execution strategy profile configured by the trader.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9./_\\-]+$"
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["5m", "15m", "30m", "1H", "4H", "D1"]
+        },
+        "riskPercent": {
+          "type": "number"
+        },
+        "maxDailyDrawdown": {
+          "type": "number"
+        },
+        "minConfidence": {
+          "type": "number"
+        },
+        "maxOpenPositions": {
+          "type": "number"
+        },
+        "breakEvenAtTp1": {
+          "type": "boolean"
+        },
+        "sessions": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "symbol",
+        "timeframe",
+        "riskPercent",
+        "maxDailyDrawdown",
+        "minConfidence",
+        "maxOpenPositions",
+        "breakEvenAtTp1",
+        "sessions",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Mt5Order": {
+      "title": "Mt5Order",
+      "description": "Queued MT5 execution instruction derived from an owned TradePlan.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9./_\\-]+$"
+        },
+        "side": {
+          "type": "string",
+          "enum": ["BUY", "SELL"]
+        },
+        "orderType": {
+          "type": "string",
+          "enum": ["MARKET", "LIMIT", "STOP"]
+        },
+        "entryPrice": {
+          "type": "number"
+        },
+        "stopLoss": {
+          "type": "number"
+        },
+        "takeProfit1": {
+          "type": "number"
+        },
+        "takeProfit2": {
+          "type": "number"
+        },
+        "lotSize": {
+          "type": "number"
+        },
+        "riskPercent": {
+          "type": "number"
+        },
+        "magicNumber": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "exported", "executed", "closed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "planId",
+        "symbol",
+        "side",
+        "orderType",
+        "entryPrice",
+        "stopLoss",
+        "takeProfit1",
+        "takeProfit2",
+        "lotSize",
+        "riskPercent",
+        "magicNumber",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "Trader pinned instrument and price alert level.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9./_\\-]+$"
+        },
+        "alertPrice": {
+          "type": "number"
+        },
+        "alertDirection": {
+          "type": "string",
+          "enum": ["ABOVE", "BELOW", "NONE"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "symbol",
+        "alertDirection",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Isolated private trader profile and risk configuration."
+    },
+    "/tradePlans/{planId}": {
+      "schema": { "$ref": "#/entities/TradePlan" },
+      "description": "Owner-scoped saved AI market analyses and Trade Lens setups."
+    },
+    "/botStrategies/{strategyId}": {
+      "schema": { "$ref": "#/entities/BotStrategy" },
+      "description": "Owner-scoped MT5 automated strategy configurations."
+    },
+    "/mt5Orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Mt5Order" },
+      "description": "Owner-scoped MT5 execution queue linked to a valid TradePlan."
+    },
+    "/watchlist/{itemId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "Owner-scoped pinned market pairs and price alerts."
+    }
+  }
+}

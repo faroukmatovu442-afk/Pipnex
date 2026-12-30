@@ -1,0 +1,333 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerId(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidSymbol(val) {
+      return val is string && val.size() >= 2 && val.size() <= 20 && val.matches('^[A-Z0-9./_\\-]+$');
+    }
+
+    function isValidNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // Entity blueprint validators (called on both create and update)
+    function isValidUserProfile(data, userId) {
+      return data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && isValidNumber(data.accountBalance, 100, 100000000)
+        && data.accountCurrency in ['USD', 'EUR', 'GBP', 'JPY', 'UGX']
+        && isValidNumber(data.defaultRiskPercent, 0.1, 10)
+        && data.preferredSession in ['London', 'New York', 'Asian', 'All Sessions']
+        && (!('brokerSuffix' in data) || (data.brokerSuffix is string && data.brokerSuffix.size() <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTradePlan(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidSymbol(data.symbol)
+        && data.timeframe in ['1m', '5m', '15m', '30m', '1H', '4H', 'D1', 'W1']
+        && data.source in ['market_brain', 'trade_lens', 'manual']
+        && data.bias in ['LONG', 'SHORT', 'WAIT']
+        && isValidNumber(data.confidence, 0, 100)
+        && data.grade in ['A+', 'A', 'B', 'C']
+        && isValidNumber(data.entryPrice, 0, 1000000)
+        && isValidNumber(data.stopLoss, 0, 1000000)
+        && isValidNumber(data.takeProfit1, 0, 1000000)
+        && isValidNumber(data.takeProfit2, 0, 1000000)
+        && isValidNumber(data.riskReward, 0, 100)
+        && data.marketStructure is string && data.marketStructure.size() <= 180
+        && data.orderBlockZone is string && data.orderBlockZone.size() <= 180
+        && data.liquiditySweep is string && data.liquiditySweep.size() <= 180
+        && (!('fvgZone' in data) || (data.fvgZone is string && data.fvgZone.size() <= 180))
+        && data.rationale is string && data.rationale.size() <= 1200
+        && data.invalidation is string && data.invalidation.size() <= 400
+        && (!('lotSize' in data) || isValidNumber(data.lotSize, 0, 1000))
+        && (!('riskAmount' in data) || isValidNumber(data.riskAmount, 0, 10000000))
+        && data.status in ['draft', 'active', 'hit_tp1', 'hit_tp2', 'stopped', 'cancelled']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSessionsList(sessions) {
+      return sessions is list
+        && sessions.size() >= 1
+        && sessions.size() <= 4
+        && sessions[0] is string
+        && sessions.hasOnly(['London', 'New York', 'Asian', 'Overlap']);
+    }
+
+    function isValidBotStrategy(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && isValidSymbol(data.symbol)
+        && data.timeframe in ['5m', '15m', '30m', '1H', '4H', 'D1']
+        && isValidNumber(data.riskPercent, 0.1, 10)
+        && isValidNumber(data.maxDailyDrawdown, 0.5, 25)
+        && isValidNumber(data.minConfidence, 40, 99)
+        && isValidNumber(data.maxOpenPositions, 1, 20)
+        && data.breakEvenAtTp1 is bool
+        && isValidSessionsList(data.sessions)
+        && data.status in ['active', 'paused']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMt5Order(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidId(data.planId)
+        && isValidSymbol(data.symbol)
+        && data.side in ['BUY', 'SELL']
+        && data.orderType in ['MARKET', 'LIMIT', 'STOP']
+        && isValidNumber(data.entryPrice, 0, 1000000)
+        && isValidNumber(data.stopLoss, 0, 1000000)
+        && isValidNumber(data.takeProfit1, 0, 1000000)
+        && isValidNumber(data.takeProfit2, 0, 1000000)
+        && isValidNumber(data.lotSize, 0.01, 500)
+        && isValidNumber(data.riskPercent, 0.1, 10)
+        && isValidNumber(data.magicNumber, 1000, 99999999)
+        && data.status in ['queued', 'exported', 'executed', 'closed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchlistItem(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidSymbol(data.symbol)
+        && (!('alertPrice' in data) || isValidNumber(data.alertPrice, 0, 1000000))
+        && data.alertDirection in ['ABOVE', 'BELOW', 'NONE']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Isolated private user profiles (PII)
+    match /users/{userId}/private/profile {
+      allow get: if isValidId(userId) && isOwnerId(userId);
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwnerId(userId)
+        && incoming().keys().hasAll([
+          'uid', 'displayName', 'email', 'accountBalance',
+          'accountCurrency', 'defaultRiskPercent', 'preferredSession',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'accountBalance',
+          'accountCurrency', 'defaultRiskPercent', 'preferredSession',
+          'brokerSuffix', 'createdAt', 'updatedAt'
+        ])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwnerId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'accountBalance', 'accountCurrency',
+          'defaultRiskPercent', 'preferredSession', 'brokerSuffix', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(userId) && isOwnerId(userId);
+    }
+
+    // 2. Trade Plans (Market Brain, Trade Lens, Manual)
+    match /tradePlans/{planId} {
+      allow get: if isValidId(planId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(planId)
+        && incoming().keys().hasAll([
+          'ownerId', 'symbol', 'timeframe', 'source', 'bias', 'confidence',
+          'grade', 'entryPrice', 'stopLoss', 'takeProfit1', 'takeProfit2',
+          'riskReward', 'marketStructure', 'orderBlockZone', 'liquiditySweep',
+          'rationale', 'invalidation', 'status', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'symbol', 'timeframe', 'source', 'bias', 'confidence',
+          'grade', 'entryPrice', 'stopLoss', 'takeProfit1', 'takeProfit2',
+          'riskReward', 'marketStructure', 'orderBlockZone', 'liquiditySweep',
+          'fvgZone', 'rationale', 'invalidation', 'lotSize', 'riskAmount',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidTradePlan(incoming())
+        && incoming().status in ['draft', 'active']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(planId)
+        && isValidTradePlan(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !(existing().status in ['hit_tp2', 'stopped', 'cancelled'])
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'lotSize', 'riskAmount', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(planId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 3. MT5 Automated Bot Strategies
+    match /botStrategies/{strategyId} {
+      allow get: if isValidId(strategyId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(strategyId)
+        && incoming().keys().hasAll([
+          'ownerId', 'name', 'symbol', 'timeframe', 'riskPercent',
+          'maxDailyDrawdown', 'minConfidence', 'maxOpenPositions',
+          'breakEvenAtTp1', 'sessions', 'status', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'name', 'symbol', 'timeframe', 'riskPercent',
+          'maxDailyDrawdown', 'minConfidence', 'maxOpenPositions',
+          'breakEvenAtTp1', 'sessions', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidBotStrategy(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(strategyId)
+        && isValidBotStrategy(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'symbol', 'timeframe', 'riskPercent', 'maxDailyDrawdown',
+            'minConfidence', 'maxOpenPositions', 'breakEvenAtTp1', 'sessions',
+            'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(strategyId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 4. MT5 Order Queue (linked relationally to an owned TradePlan)
+    match /mt5Orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(orderId)
+        && incoming().keys().hasAll([
+          'ownerId', 'planId', 'symbol', 'side', 'orderType', 'entryPrice',
+          'stopLoss', 'takeProfit1', 'takeProfit2', 'lotSize', 'riskPercent',
+          'magicNumber', 'status', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'planId', 'symbol', 'side', 'orderType', 'entryPrice',
+          'stopLoss', 'takeProfit1', 'takeProfit2', 'lotSize', 'riskPercent',
+          'magicNumber', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidMt5Order(incoming())
+        && incoming().status == 'queued'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/tradePlans/$(incoming().planId))
+        && get(/databases/$(database)/documents/tradePlans/$(incoming().planId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified()
+        && isValidId(orderId)
+        && isValidMt5Order(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().planId == existing().planId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !(existing().status in ['closed', 'cancelled'])
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(orderId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 5. Watchlist & Price Alerts
+    match /watchlist/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(itemId)
+        && incoming().keys().hasAll([
+          'ownerId', 'symbol', 'alertDirection', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'symbol', 'alertPrice', 'alertDirection', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidWatchlistItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(itemId)
+        && isValidWatchlistItem(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'alertPrice', 'alertDirection', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
